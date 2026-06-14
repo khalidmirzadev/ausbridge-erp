@@ -21,6 +21,7 @@ export default function HRPage() {
 
   // Data lists
   const [employees, setEmployees] = useState<Employee[]>([])
+  const [statusFilter, setStatusFilter] = useState<'active' | 'inactive' | 'all'>('active')
   const [selectedEmployeePayments, setSelectedEmployeePayments] = useState<EmployeeSalaryPayment[]>([])
 
   // Employee Form State
@@ -183,20 +184,37 @@ export default function HRPage() {
     setError(null)
   }
 
-  // Handle Delete Employee
-  const handleDeleteEmployee = async (id: string, name: string) => {
-    if (!confirm(`Are you sure you want to permanently delete the profile of employee "${name}"?`)) {
+  // Handle Deactivate Employee
+  const handleDeactivateEmployee = async (id: string, name: string) => {
+    if (!confirm(`Are you sure you want to deactivate the profile of employee "${name}"?`)) {
       return
     }
 
     try {
       setError(null)
-      await HRService.deleteEmployee(id)
-      setSuccessMessage(`Deleted employee profile for "${name}".`)
+      await HRService.deactivateEmployee(id)
+      setSuccessMessage(`Deactivated employee profile for "${name}".`)
       await refreshEmployeesList()
     } catch (err: any) {
-      console.error('Error deleting employee:', err)
-      setError(err?.message || 'Failed to delete employee record.')
+      console.error('Error deactivating employee:', err)
+      setError(err?.message || 'Failed to deactivate employee record.')
+    }
+  }
+
+  // Handle Reactivate Employee
+  const handleReactivateEmployee = async (id: string, name: string) => {
+    if (!confirm(`Are you sure you want to reactivate the profile of employee "${name}"?`)) {
+      return
+    }
+
+    try {
+      setError(null)
+      await HRService.updateEmployee(id, { status: 'active' })
+      setSuccessMessage(`Reactivated employee profile for "${name}".`)
+      await refreshEmployeesList()
+    } catch (err: any) {
+      console.error('Error reactivating employee:', err)
+      setError(err?.message || 'Failed to reactivate employee record.')
     }
   }
 
@@ -205,6 +223,11 @@ export default function HRPage() {
     e.preventDefault()
     if (!salaryForm.employeeId) {
       setError('Please select an employee to attribute pay.')
+      return
+    }
+    const selectedEmp = employees.find(e => e.id === salaryForm.employeeId)
+    if (selectedEmp?.status === 'inactive') {
+      setError('Cannot record salary payment for a deactivated employee.')
       return
     }
     if (!salaryForm.amount || Number(salaryForm.amount) <= 0) {
@@ -439,8 +462,24 @@ export default function HRPage() {
                     d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"
                   />
                 </svg>
-                <span>Personnel Roster ({employees.length})</span>
+                <span>Personnel Roster ({
+                  employees.filter(item => {
+                    if (statusFilter === 'active') return item.status === 'active'
+                    if (statusFilter === 'inactive') return item.status === 'inactive'
+                    return true
+                  }).length
+                })</span>
               </h2>
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value as 'active' | 'inactive' | 'all')}
+                className={styles.select}
+                style={{ width: 'auto', minWidth: '150px', padding: '0.4rem 0.75rem', height: 'auto' }}
+              >
+                <option value="active">Active Only</option>
+                <option value="inactive">Inactive Only</option>
+                <option value="all">All Personnel</option>
+              </select>
             </div>
 
             {employees.length === 0 ? (
@@ -476,7 +515,13 @@ export default function HRPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {employees.map((item) => (
+                    {employees
+                      .filter((item) => {
+                        if (statusFilter === 'active') return item.status === 'active'
+                        if (statusFilter === 'inactive') return item.status === 'inactive'
+                        return true
+                      })
+                      .map((item) => (
                       <tr key={item.id}>
                         <td>
                           <div className={styles.staffName}>{item.full_name || 'Unnamed Employee'}</div>
@@ -514,26 +559,49 @@ export default function HRPage() {
                                 />
                               </svg>
                             </button>
-                            <button
-                              title="Delete Employee Record"
-                              onClick={() => handleDeleteEmployee(item.id, item.full_name || 'Unnamed Employee')}
-                              className={`${styles.actionIconBtn} ${styles.actionDelete}`}
-                            >
-                              <svg
-                                className={styles.tableIcon}
-                                fill="none"
-                                stroke="currentColor"
-                                viewBox="0 0 24 24"
-                                xmlns="http://www.w3.org/2000/svg"
+                            {item.status === 'active' ? (
+                              <button
+                                title="Deactivate Employee Profile"
+                                onClick={() => handleDeactivateEmployee(item.id, item.full_name || 'Unnamed Employee')}
+                                className={`${styles.actionIconBtn} ${styles.actionDelete}`}
                               >
-                                <path
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  strokeWidth={2}
-                                  d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                                />
-                              </svg>
-                            </button>
+                                <svg
+                                  className={styles.tableIcon}
+                                  fill="none"
+                                  stroke="currentColor"
+                                  viewBox="0 0 24 24"
+                                  xmlns="http://www.w3.org/2000/svg"
+                                >
+                                  <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    strokeWidth={2}
+                                    d="M15 12H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z"
+                                  />
+                                </svg>
+                              </button>
+                            ) : (
+                              <button
+                                title="Reactivate Employee Profile"
+                                onClick={() => handleReactivateEmployee(item.id, item.full_name || 'Unnamed Employee')}
+                                className={`${styles.actionIconBtn} ${styles.actionEdit}`}
+                              >
+                                <svg
+                                  className={styles.tableIcon}
+                                  fill="none"
+                                  stroke="currentColor"
+                                  viewBox="0 0 24 24"
+                                  xmlns="http://www.w3.org/2000/svg"
+                                >
+                                  <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    strokeWidth={2}
+                                    d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"
+                                  />
+                                </svg>
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -581,15 +649,24 @@ export default function HRPage() {
                   required
                 >
                   <option value="">-- Choose Employee --</option>
-                  {employees
-                    .filter(e => e.status === 'active')
+                  {[...employees]
+                    .sort((a, b) => {
+                      if (a.status === 'active' && b.status === 'inactive') return -1
+                      if (a.status === 'inactive' && b.status === 'active') return 1
+                      return 0
+                    })
                     .map(e => (
                       <option key={e.id} value={e.id}>
-                        {e.full_name} ({e.designation || 'Unassigned'})
+                        {e.status === 'inactive' ? `[Deactivated] ${e.full_name || 'Unnamed Employee'}` : e.full_name} ({e.designation || 'Unassigned'})
                       </option>
                     ))
                   }
                 </select>
+                {salaryForm.employeeId && employees.find(e => e.id === salaryForm.employeeId)?.status === 'inactive' && (
+                  <div style={{ color: '#f87171', fontSize: '0.8rem', marginTop: '0.25rem', fontWeight: 500 }}>
+                    ⚠️ This employee is deactivated. You cannot log new wages for inactive personnel.
+                  </div>
+                )}
               </div>
 
               <div className={styles.formGroup}>
@@ -643,7 +720,16 @@ export default function HRPage() {
                 />
               </div>
 
-              <button type="submit" className={styles.btnPrimary} style={{ marginTop: '0.5rem' }}>
+              <button
+                type="submit"
+                className={styles.btnPrimary}
+                style={{
+                  marginTop: '0.5rem',
+                  opacity: (salaryForm.employeeId && employees.find(e => e.id === salaryForm.employeeId)?.status === 'inactive') ? 0.5 : 1,
+                  cursor: (salaryForm.employeeId && employees.find(e => e.id === salaryForm.employeeId)?.status === 'inactive') ? 'not-allowed' : 'pointer'
+                }}
+                disabled={!!(salaryForm.employeeId && employees.find(e => e.id === salaryForm.employeeId)?.status === 'inactive')}
+              >
                 Log Payroll Ledger
               </button>
             </form>

@@ -83,7 +83,7 @@ export default function DashboardPage() {
 
       const totalStudentsCount = allStudents.length
       const activeStudentsCount = allStudents.filter(s => s.status === 'active').length
-      const totalEmployeesCount = allEmployees.length
+      const totalEmployeesCount = allEmployees.filter(e => e.status === 'active').length
 
       setStats({
         totalFeesCollected: feesAllTime,

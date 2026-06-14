@@ -101,16 +101,16 @@ export const HRService = {
   },
 
   /**
-   * Deletes an employee record by id.
+   * Deactivates an employee record by setting status to inactive.
    */
-  async deleteEmployee(id: string) {
+  async deactivateEmployee(id: string) {
     const { error } = await supabase
       .from('employees')
-      .delete()
+      .update({ status: 'inactive' })
       .eq('id', id)
 
     if (error) {
-      throw new Error(`Failed to delete employee: ${error.message}`)
+      throw new Error(`Failed to deactivate employee: ${error.message}`)
     }
     return true
   },
