@@ -17,10 +17,6 @@ const getAdminClient = () => {
   })
 }
 
-// Check if we actually have service role capabilities (by verifying the key isn't the same as anon)
-const isServiceKeyValid = () => {
-  return supabaseServiceKey !== supabaseAnonKey
-}
 
 /**
  * Creates a new user in Supabase Auth and inserts their profile.
@@ -37,30 +33,16 @@ export async function createUserAction(
     let userId: string
 
     // 1. Create the user in Auth
-    if (isServiceKeyValid()) {
-      const { data, error } = await adminClient.auth.admin.createUser({
-        email,
-        password,
-        email_confirm: true,
-        user_metadata: { full_name: fullName }
-      })
-      if (error) throw new Error(error.message)
-      userId = data.user.id
-    } else {
-      // Fallback: standard client-side signup
-      const { data, error } = await adminClient.auth.signUp({
-        email,
-        password,
-        options: {
-          data: {
-            full_name: fullName
-          }
-        }
-      })
-      if (error) throw new Error(error.message)
-      if (!data.user) throw new Error('User sign up failed to return user data.')
-      userId = data.user.id
-    }
+    const { data, error } = await adminClient.auth.admin.createUser({
+      email,
+      password,
+      email_confirm: true,
+      user_metadata: { full_name: fullName }
+    })
+    if (error) throw new Error(error.message)
+    if (!data?.user) throw new Error('Failed to create Auth user.')
+    userId = data.user.id
+
 
     // 2. Create the profile record in profiles
     const roleString = serializeRoleString(roleName, permissions, 'active', email)
@@ -109,12 +91,12 @@ export async function editUserAction(
 
     if (profileError) throw new Error(profileError.message)
 
-    // 2. If service role key is valid, also update the Auth user's display name
-    if (isServiceKeyValid()) {
-      await adminClient.auth.admin.updateUserById(userId, {
-        user_metadata: { full_name: fullName }
-      })
-    }
+    // 2. Update the Auth user's display name
+    const { error: authError } = await adminClient.auth.admin.updateUserById(userId, {
+      user_metadata: { full_name: fullName }
+    })
+    if (authError) throw new Error(authError.message)
+
 
     return { success: true }
   } catch (err: any) {
@@ -161,11 +143,7 @@ export async function resetPasswordAction(userId: string, newPassword: string) {
   try {
     const adminClient = getAdminClient()
 
-    if (!isServiceKeyValid()) {
-      throw new Error(
-        'Password reset failed: Supabase service_role key is not configured. Owner cannot force-change another user\'s password without server admin key.'
-      )
-    }
+
 
     const { error } = await adminClient.auth.admin.updateUserById(userId, {
       password: newPassword
