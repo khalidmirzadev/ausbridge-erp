@@ -4,6 +4,8 @@ import React, { useState, useEffect } from 'react'
 import { HRService, Employee, EmployeeSalaryPayment } from '@/lib/services/hr.service'
 import styles from './hr.module.css'
 import { formatCurrency } from '@/lib/utils/currency'
+import { useAuth } from '@/app/providers/AuthProvider'
+import { parseRoleString } from '@/lib/utils/permissions'
 
 const MONTHS = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -14,6 +16,10 @@ const YEARS = [2025, 2026, 2027, 2028]
 const DESIGNATIONS = ['Teacher', 'HR', 'Accountant', 'Staff']
 
 export default function HRPage() {
+  const { role: currentUserRole, loading: authLoading } = useAuth()
+  const loggedInParsed = parseRoleString({ role: currentUserRole })
+  const hasAccess = loggedInParsed.roleName === 'Owner' || loggedInParsed.roleName === 'Admin' || loggedInParsed.permissions.hr
+
   const [activeTab, setActiveTab] = useState<'employees' | 'payroll'>('employees')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -70,8 +76,10 @@ export default function HRPage() {
   }
 
   useEffect(() => {
-    loadInitialData()
-  }, [])
+    if (hasAccess) {
+      loadInitialData()
+    }
+  }, [hasAccess])
 
   // Auto-clear success message
   useEffect(() => {
@@ -113,6 +121,41 @@ export default function HRPage() {
       setSelectedEmployeePayments([])
     }
   }, [salaryForm.employeeId, employees])
+
+  if (authLoading) {
+    return (
+      <div className={styles.loaderWrapper}>
+        <div className={styles.spinner} />
+        <span className={styles.loaderText}>Checking authorization...</span>
+      </div>
+    )
+  }
+
+  if (!hasAccess) {
+    return (
+      <div className={styles.container} style={{ alignItems: 'center', justifyContent: 'center', minHeight: '350px' }}>
+        <div className={styles.errorBanner} style={{ maxWidth: '450px', width: '100%', marginBottom: 0 }}>
+          <svg
+            className={styles.errorIcon}
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
+            />
+          </svg>
+          <div className={styles.errorText}>
+            <strong>Access Denied:</strong> You do not have permission to access the HR & Payroll module. Please contact the system owner if you believe this is in error.
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   // Handles Employee Profile Create / Update Submit
   const handleEmployeeSubmit = async (e: React.FormEvent) => {

@@ -81,7 +81,7 @@ export default function DashboardPage() {
         FinanceDashboardService.getMonthlyBreakdown(currentMonthName, currentYear)
       ])
 
-      const totalStudentsCount = allStudents.length
+      const totalStudentsCount = allStudents.filter(s => s.status === 'active').length
       const activeStudentsCount = allStudents.filter(s => s.status === 'active').length
       const totalEmployeesCount = allEmployees.filter(e => e.status === 'active').length
 

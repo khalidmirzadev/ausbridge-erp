@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabaseClient'
 import { setSessionCookie } from '@/app/actions/authActions'
 import { useRouter } from 'next/navigation'
 import { HRService } from '@/lib/services/hr.service'
+import { parseRoleString } from '@/lib/utils/permissions'
 
 interface AuthContextType {
   user: User | null
@@ -27,8 +28,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // 1. Fetch user's profile via HRService (No raw query in UI)
       try {
         const profile = await HRService.getProfile(userId)
+        const parsed = parseRoleString(profile)
+        if (parsed.status === 'disabled') {
+          throw new Error('DISABLED')
+        }
         return profile?.role || 'Admin'
       } catch (error: any) {
+        if (error.message === 'DISABLED') {
+          throw error
+        }
         // PGRST116 indicates no rows returned (profile does not exist)
         if (error.code === 'PGRST116') {
           console.log(`Profile not found for user ${userId}. Auto-creating profile via HRService...`)
@@ -40,6 +48,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return 'Admin' // Fallback to Admin if other error
       }
     } catch (err: any) {
+      if (err.message === 'DISABLED') {
+        throw err
+      }
       console.error('Exception fetching profile:', err)
       return 'Admin' // Fallback to Admin if exception
     }
@@ -50,8 +61,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     supabase.auth.getSession().then(async ({ data: { session } }) => {
       if (session?.user) {
         setUser(session.user)
-        const userRole = await fetchOrCreateProfile(session.user.id)
-        setRole(userRole)
+        try {
+          const userRole = await fetchOrCreateProfile(session.user.id)
+          setRole(userRole)
+        } catch (err: any) {
+          if (err.message === 'DISABLED') {
+            await supabase.auth.signOut()
+            setUser(null)
+            setRole(null)
+            alert('Your account has been disabled. Please contact the administrator.')
+          } else {
+            setRole('Admin')
+          }
+        }
       } else {
         setUser(null)
         setRole(null)
@@ -65,8 +87,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUser(currentUser)
 
       if (currentUser) {
-        const userRole = await fetchOrCreateProfile(currentUser.id)
-        setRole(userRole)
+        try {
+          const userRole = await fetchOrCreateProfile(currentUser.id)
+          setRole(userRole)
+        } catch (err: any) {
+          if (err.message === 'DISABLED') {
+            await supabase.auth.signOut()
+            setUser(null)
+            setRole(null)
+            alert('Your account has been disabled. Please contact the administrator.')
+          } else {
+            setRole('Admin')
+          }
+        }
       } else {
         setRole(null)
       }

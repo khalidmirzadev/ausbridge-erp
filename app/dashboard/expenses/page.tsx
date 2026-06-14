@@ -4,10 +4,16 @@ import React, { useState, useEffect } from 'react'
 import { ExpensesService, Expense } from '@/lib/services/expenses.service'
 import styles from './expenses.module.css'
 import { formatCurrency } from '@/lib/utils/currency'
+import { useAuth } from '@/app/providers/AuthProvider'
+import { parseRoleString } from '@/lib/utils/permissions'
 
 const CATEGORIES = ['Electricity', 'Rent', 'Maintenance', 'Transport', 'Misc']
 
 export default function ExpensesPage() {
+  const { role: currentUserRole, loading: authLoading } = useAuth()
+  const loggedInParsed = parseRoleString({ role: currentUserRole })
+  const hasAccess = loggedInParsed.roleName === 'Owner' || loggedInParsed.roleName === 'Admin' || loggedInParsed.permissions.finance
+
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
@@ -48,8 +54,10 @@ export default function ExpensesPage() {
   }
 
   useEffect(() => {
-    loadExpenses(true)
-  }, [])
+    if (hasAccess) {
+      loadExpenses(true)
+    }
+  }, [hasAccess])
 
   // Auto-clear success message
   useEffect(() => {
@@ -180,6 +188,41 @@ export default function ExpensesPage() {
     } catch (e) {
       return dateStr
     }
+  }
+
+  if (authLoading) {
+    return (
+      <div className={styles.loaderWrapper}>
+        <div className={styles.spinner} />
+        <span className={styles.loaderText}>Checking authorization...</span>
+      </div>
+    )
+  }
+
+  if (!hasAccess) {
+    return (
+      <div className={styles.container} style={{ alignItems: 'center', justifyContent: 'center', minHeight: '350px' }}>
+        <div className={styles.errorBanner} style={{ maxWidth: '450px', width: '100%', marginBottom: 0 }}>
+          <svg
+            className={styles.errorIcon}
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
+            />
+          </svg>
+          <div className={styles.errorText}>
+            <strong>Access Denied:</strong> You do not have permission to access the Expenses module. Please contact the system owner if you believe this is in error.
+          </div>
+        </div>
+      </div>
+    )
   }
 
   if (loading && expenses.length === 0) {

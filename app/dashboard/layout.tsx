@@ -5,6 +5,7 @@ import { useAuth } from '@/app/providers/AuthProvider'
 import styles from './dashboard.module.css'
 import { useRouter, usePathname } from 'next/navigation'
 import Link from 'next/link'
+import { parseRoleString } from '@/lib/utils/permissions'
 
 export default function DashboardLayout({
   children,
@@ -31,8 +32,8 @@ export default function DashboardLayout({
   const userEmail = user.email || 'Admin User'
   const userInitials = userEmail.substring(0, 2).toUpperCase()
   
-  // Requirement 4 & 5: Unlock all modules for Admin role, only lock if explicitly restricted
-  const isAdmin = !role || role === 'Admin'
+  const parsed = parseRoleString({ role })
+  const isOwner = parsed.roleName === 'Owner' || parsed.roleName === 'Admin'
 
   return (
     <div className={styles.layout}>
@@ -89,119 +90,143 @@ export default function DashboardLayout({
           </li>
 
           {/* Academics Module */}
-          <li>
-            <Link
-              href={isAdmin ? '/dashboard/academic' : '#'}
-              className={`${styles.menuItem} ${
-                pathname === '/dashboard/academic' ? styles.menuItemActive : ''
-              } ${!isAdmin ? styles.menuItemDisabled : ''}`}
-            >
-              <svg
-                className={styles.menuItemIcon}
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-                xmlns="http://www.w3.org/2000/svg"
+          {(isOwner || parsed.permissions.academic) && (
+            <li>
+              <Link
+                href="/dashboard/academic"
+                className={`${styles.menuItem} ${pathname === '/dashboard/academic' ? styles.menuItemActive : ''}`}
               >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M12 14l9-5-9-5-9 5 9 5z"
-                />
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M9 22V12h6v10M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"
-                />
-              </svg>
-              <span>Academics</span>
-              {!isAdmin && <span className={styles.badge}>Locked</span>}
-            </Link>
-          </li>
+                <svg
+                  className={styles.menuItemIcon}
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                  xmlns="http://www.w3.org/2000/svg"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M12 14l9-5-9-5-9 5 9 5z"
+                  />
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M9 22V12h6v10M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"
+                  />
+                </svg>
+                <span>Academics</span>
+              </Link>
+            </li>
+          )}
 
           {/* Finances Module */}
-          <li>
-            <Link
-              href={isAdmin ? '/dashboard/finance' : '#'}
-              className={`${styles.menuItem} ${
-                pathname === '/dashboard/finance' ? styles.menuItemActive : ''
-              } ${!isAdmin ? styles.menuItemDisabled : ''}`}
-            >
-              <svg
-                className={styles.menuItemIcon}
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-                xmlns="http://www.w3.org/2000/svg"
+          {(isOwner || parsed.permissions.finance) && (
+            <li>
+              <Link
+                href="/dashboard/finance"
+                className={`${styles.menuItem} ${pathname === '/dashboard/finance' ? styles.menuItemActive : ''}`}
               >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                />
-              </svg>
-              <span>Finances</span>
-              {!isAdmin && <span className={styles.badge}>Locked</span>}
-            </Link>
-          </li>
+                <svg
+                  className={styles.menuItemIcon}
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                  xmlns="http://www.w3.org/2000/svg"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                  />
+                </svg>
+                <span>Finances</span>
+              </Link>
+            </li>
+          )}
 
           {/* Expenses Module */}
-          <li>
-            <Link
-              href={isAdmin ? '/dashboard/expenses' : '#'}
-              className={`${styles.menuItem} ${
-                pathname === '/dashboard/expenses' ? styles.menuItemActive : ''
-              } ${!isAdmin ? styles.menuItemDisabled : ''}`}
-            >
-              <svg
-                className={styles.menuItemIcon}
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-                xmlns="http://www.w3.org/2000/svg"
+          {(isOwner || parsed.permissions.finance) && (
+            <li>
+              <Link
+                href="/dashboard/expenses"
+                className={`${styles.menuItem} ${pathname === '/dashboard/expenses' ? styles.menuItemActive : ''}`}
               >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"
-                />
-              </svg>
-              <span>Expenses</span>
-              {!isAdmin && <span className={styles.badge}>Locked</span>}
-            </Link>
-          </li>
+                <svg
+                  className={styles.menuItemIcon}
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                  xmlns="http://www.w3.org/2000/svg"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"
+                  />
+                </svg>
+                <span>Expenses</span>
+              </Link>
+            </li>
+          )}
 
           {/* HR & Payroll Module */}
-
-          <li>
-            <Link
-              href={isAdmin ? '/dashboard/hr' : '#'}
-              className={`${styles.menuItem} ${
-                pathname === '/dashboard/hr' ? styles.menuItemActive : ''
-              } ${!isAdmin ? styles.menuItemDisabled : ''}`}
-            >
-              <svg
-                className={styles.menuItemIcon}
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-                xmlns="http://www.w3.org/2000/svg"
+          {(isOwner || parsed.permissions.hr) && (
+            <li>
+              <Link
+                href="/dashboard/hr"
+                className={`${styles.menuItem} ${pathname === '/dashboard/hr' ? styles.menuItemActive : ''}`}
               >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"
-                />
-              </svg>
-              <span>HR & Payroll</span>
-              {!isAdmin && <span className={styles.badge}>Locked</span>}
-            </Link>
-          </li>
+                <svg
+                  className={styles.menuItemIcon}
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                  xmlns="http://www.w3.org/2000/svg"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"
+                  />
+                </svg>
+                <span>HR & Payroll</span>
+              </Link>
+            </li>
+          )}
+
+          {/* Administration Section */}
+          {isOwner && (
+            <>
+              <li className={styles.menuHeader}>Administration</li>
+              <li>
+                <Link
+                  href="/dashboard/users"
+                  className={`${styles.menuItem} ${pathname === '/dashboard/users' ? styles.menuItemActive : ''}`}
+                >
+                  <svg
+                    className={styles.menuItemIcon}
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                    xmlns="http://www.w3.org/2000/svg"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"
+                    />
+                  </svg>
+                  <span>Users</span>
+                </Link>
+              </li>
+            </>
+          )}
         </ul>
 
         <div className={styles.sidebarFooter}>
@@ -209,7 +234,7 @@ export default function DashboardLayout({
             <div className={styles.userAvatar}>{userInitials}</div>
             <div className={styles.userDetails}>
               <span className={styles.userName}>{userEmail.split('@')[0]}</span>
-              <span className={styles.userRole}>{role || 'Admin'}</span>
+              <span className={styles.userRole}>{parsed.roleName}</span>
             </div>
           </div>
           <button className={styles.logoutBtn} onClick={logout}>

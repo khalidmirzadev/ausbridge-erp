@@ -4,6 +4,8 @@ import React, { useState, useEffect } from 'react'
 import { AcademicService, Student, StudentFeePayment } from '@/lib/services/academic.service'
 import styles from './academic.module.css'
 import { formatCurrency } from '@/lib/utils/currency'
+import { useAuth } from '@/app/providers/AuthProvider'
+import { parseRoleString } from '@/lib/utils/permissions'
 
 const MONTHS = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -13,6 +15,10 @@ const MONTHS = [
 const YEARS = [2025, 2026, 2027, 2028]
 
 export default function AcademicPage() {
+  const { role: currentUserRole, loading: authLoading } = useAuth()
+  const loggedInParsed = parseRoleString({ role: currentUserRole })
+  const hasAccess = loggedInParsed.roleName === 'Owner' || loggedInParsed.roleName === 'Admin' || loggedInParsed.permissions.academic
+
   const [activeTab, setActiveTab] = useState<'students' | 'fees'>('students')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -20,6 +26,7 @@ export default function AcademicPage() {
 
   // Data lists
   const [students, setStudents] = useState<Student[]>([])
+  const [statusFilter, setStatusFilter] = useState<'active' | 'inactive' | 'graduated' | 'transferred' | 'withdrawn' | 'all'>('active')
   const [selectedStudentPayments, setSelectedStudentPayments] = useState<StudentFeePayment[]>([])
 
   // Student Form State
@@ -71,8 +78,10 @@ export default function AcademicPage() {
   }
 
   useEffect(() => {
-    loadInitialData()
-  }, [])
+    if (hasAccess) {
+      loadInitialData()
+    }
+  }, [hasAccess])
 
   // Auto-clear success message
   useEffect(() => {
@@ -116,6 +125,41 @@ export default function AcademicPage() {
       setSelectedStudentPayments([])
     }
   }, [feeForm.studentId, students])
+
+  if (authLoading) {
+    return (
+      <div className={styles.loaderWrapper}>
+        <div className={styles.spinner} />
+        <span className={styles.loaderText}>Checking authorization...</span>
+      </div>
+    )
+  }
+
+  if (!hasAccess) {
+    return (
+      <div className={styles.container} style={{ alignItems: 'center', justifyContent: 'center', minHeight: '350px' }}>
+        <div className={styles.errorBanner} style={{ maxWidth: '450px', width: '100%', marginBottom: 0 }}>
+          <svg
+            className={styles.errorIcon}
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
+            />
+          </svg>
+          <div className={styles.errorText}>
+            <strong>Access Denied:</strong> You do not have permission to access the Academic module. Please contact the system owner if you believe this is in error.
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   // Handles Student Create / Update Submit
   const handleStudentSubmit = async (e: React.FormEvent) => {
@@ -201,18 +245,18 @@ export default function AcademicPage() {
 
   // Handle Delete Student
   const handleDeleteStudent = async (id: string, name: string) => {
-    if (!confirm(`Are you sure you want to permanently delete the profile of student "${name}"?`)) {
+    if (!confirm(`This student has fee history. Do you want to mark them as inactive instead?`)) {
       return
     }
 
     try {
       setError(null)
-      await AcademicService.deleteStudent(id)
-      setSuccessMessage(`Deleted student profile for "${name}".`)
+      await AcademicService.deactivateStudent(id)
+      setSuccessMessage(`Marked student "${name}" as inactive.`)
       await refreshStudentsList()
     } catch (err: any) {
-      console.error('Error deleting student:', err)
-      setError(err?.message || 'Failed to delete student record.')
+      console.error('Error deactivating student:', err)
+      setError(err?.message || 'Failed to update student record status.')
     }
   }
 
@@ -221,6 +265,11 @@ export default function AcademicPage() {
     e.preventDefault()
     if (!feeForm.studentId) {
       setError('Please select a student to attribute payment.')
+      return
+    }
+    const selectedStudent = students.find(s => s.id === feeForm.studentId)
+    if (selectedStudent?.status !== 'active') {
+      setError('Cannot record fee payment for a non-active student.')
       return
     }
     if (!feeForm.amount || Number(feeForm.amount) <= 0) {
@@ -452,6 +501,9 @@ export default function AcademicPage() {
                 >
                   <option value="active">Active</option>
                   <option value="inactive">Inactive</option>
+                  <option value="graduated">Graduated</option>
+                  <option value="transferred">Transferred</option>
+                  <option value="withdrawn">Withdrawn</option>
                 </select>
               </div>
 
@@ -486,8 +538,26 @@ export default function AcademicPage() {
                     d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"
                   />
                 </svg>
-                <span>Tuition Registry ({students.length})</span>
+                <span>Tuition Registry ({
+                  students.filter(item => {
+                    if (statusFilter === 'all') return true
+                    return item.status === statusFilter
+                  }).length
+                })</span>
               </h2>
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value as any)}
+                className={styles.select}
+                style={{ width: 'auto', minWidth: '150px', padding: '0.4rem 0.75rem', height: 'auto' }}
+              >
+                <option value="active">Active Only</option>
+                <option value="inactive">Inactive Only</option>
+                <option value="graduated">Graduated Only</option>
+                <option value="transferred">Transferred Only</option>
+                <option value="withdrawn">Withdrawn Only</option>
+                <option value="all">All Students</option>
+              </select>
             </div>
 
             {students.length === 0 ? (
@@ -523,7 +593,12 @@ export default function AcademicPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {students.map((item) => (
+                    {students
+                      .filter((item) => {
+                        if (statusFilter === 'all') return true
+                        return item.status === statusFilter
+                      })
+                      .map((item) => (
                       <tr key={item.id}>
                         <td>
                           <div className={styles.studentName}>{item.full_name || 'Unnamed Student'}</div>
@@ -535,10 +610,25 @@ export default function AcademicPage() {
                         <td>{formatCurrency(item.monthly_fee || 0)}</td>
                         <td style={{ color: '#fbbf24' }}>{formatCurrency(item.discount || 0)}</td>
                         <td>
-                          {item.status === 'active' ? (
-                            <span className={styles.badgeActive}>Active</span>
-                          ) : (
-                            <span className={styles.badgeInactive}>Inactive</span>
+                          {item.status === 'active' && <span className={styles.badgeActive}>Active</span>}
+                          {item.status === 'inactive' && <span className={styles.badgeInactive}>Inactive</span>}
+                          {item.status === 'graduated' && (
+                            <span className={styles.badgeActive} style={{ backgroundColor: 'rgba(59, 130, 246, 0.1)', color: '#3b82f6', borderColor: 'rgba(59, 130, 246, 0.2)' }}>
+                              Graduated
+                            </span>
+                          )}
+                          {item.status === 'transferred' && (
+                            <span className={styles.badgeInactive} style={{ backgroundColor: 'rgba(245, 158, 11, 0.1)', color: '#f59e0b', borderColor: 'rgba(245, 158, 11, 0.2)' }}>
+                              Transferred
+                            </span>
+                          )}
+                          {item.status === 'withdrawn' && (
+                            <span className={styles.badgeInactive} style={{ backgroundColor: 'rgba(100, 116, 139, 0.1)', color: '#94a3b8', borderColor: 'rgba(100, 116, 139, 0.2)' }}>
+                              Withdrawn
+                            </span>
+                          )}
+                          {!['active', 'inactive', 'graduated', 'transferred', 'withdrawn'].includes(item.status || '') && (
+                            <span className={styles.badgeInactive}>{item.status || 'Unknown'}</span>
                           )}
                         </td>
                         <td>
@@ -563,26 +653,28 @@ export default function AcademicPage() {
                                 />
                               </svg>
                             </button>
-                            <button
-                              title="Delete Student Record"
-                              onClick={() => handleDeleteStudent(item.id, item.full_name || 'Unnamed Student')}
-                              className={`${styles.actionIconBtn} ${styles.actionDelete}`}
-                            >
-                              <svg
-                                className={styles.tableIcon}
-                                fill="none"
-                                stroke="currentColor"
-                                viewBox="0 0 24 24"
-                                xmlns="http://www.w3.org/2000/svg"
+                            {item.status === 'active' && (
+                              <button
+                                title="Deactivate Student Record"
+                                onClick={() => handleDeleteStudent(item.id, item.full_name || 'Unnamed Student')}
+                                className={`${styles.actionIconBtn} ${styles.actionDelete}`}
                               >
-                                <path
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  strokeWidth={2}
-                                  d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                                />
-                              </svg>
-                            </button>
+                                <svg
+                                  className={styles.tableIcon}
+                                  fill="none"
+                                  stroke="currentColor"
+                                  viewBox="0 0 24 24"
+                                  xmlns="http://www.w3.org/2000/svg"
+                                >
+                                  <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    strokeWidth={2}
+                                    d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+                                  />
+                                </svg>
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -630,15 +722,27 @@ export default function AcademicPage() {
                   required
                 >
                   <option value="">-- Choose Student --</option>
-                  {students
-                    .filter(s => s.status === 'active')
+                  {[...students]
+                    .sort((a, b) => {
+                      if (a.status === 'active' && b.status !== 'active') return -1
+                      if (a.status !== 'active' && b.status === 'active') return 1
+                      return 0
+                    })
                     .map(s => (
                       <option key={s.id} value={s.id}>
-                        {s.full_name} ({s.admission_no || 'No Adm'})
+                        {s.status === 'active'
+                          ? s.full_name
+                          : `[${s.status ? s.status.charAt(0).toUpperCase() + s.status.slice(1) : 'Inactive'}] ${s.full_name}`
+                        } ({s.admission_no || 'No Adm'})
                       </option>
                     ))
                   }
                 </select>
+                {feeForm.studentId && students.find(s => s.id === feeForm.studentId)?.status !== 'active' && (
+                  <div style={{ color: '#f87171', fontSize: '0.8rem', marginTop: '0.25rem', fontWeight: 500 }}>
+                    ⚠️ This student is not active. You cannot log new tuition fees for non-active scholars.
+                  </div>
+                )}
               </div>
 
               <div className={styles.formGroup}>
@@ -692,7 +796,16 @@ export default function AcademicPage() {
                 />
               </div>
 
-              <button type="submit" className={styles.btnPrimary} style={{ marginTop: '0.5rem' }}>
+              <button
+                type="submit"
+                className={styles.btnPrimary}
+                style={{
+                  marginTop: '0.5rem',
+                  opacity: feeForm.studentId && students.find(s => s.id === feeForm.studentId)?.status !== 'active' ? 0.5 : 1,
+                  cursor: feeForm.studentId && students.find(s => s.id === feeForm.studentId)?.status !== 'active' ? 'not-allowed' : 'pointer'
+                }}
+                disabled={!!(feeForm.studentId && students.find(s => s.id === feeForm.studentId)?.status !== 'active')}
+              >
                 Log Transaction Ledger
               </button>
             </form>

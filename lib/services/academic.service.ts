@@ -95,16 +95,16 @@ export const AcademicService = {
   },
 
   /**
-   * Deletes a student record by id.
+   * Deactivates a student record by setting status to inactive.
    */
-  async deleteStudent(id: string) {
+  async deactivateStudent(id: string) {
     const { error } = await supabase
       .from('students')
-      .delete()
+      .update({ status: 'inactive' })
       .eq('id', id)
 
     if (error) {
-      throw new Error(`Failed to delete student: ${error.message}`)
+      throw new Error(`Failed to deactivate student: ${error.message}`)
     }
     return true
   },
