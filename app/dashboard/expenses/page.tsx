@@ -12,7 +12,7 @@ const CATEGORIES = ['Electricity', 'Rent', 'Maintenance', 'Transport', 'Misc']
 export default function ExpensesPage() {
   const { role: currentUserRole, loading: authLoading } = useAuth()
   const loggedInParsed = parseRoleString({ role: currentUserRole })
-  const hasAccess = loggedInParsed.roleName === 'Owner' || loggedInParsed.roleName === 'Admin' || loggedInParsed.permissions.finance
+  const hasAccess = loggedInParsed.roleName === 'Owner' || loggedInParsed.roleName === 'Admin' || loggedInParsed.permissions.expenses
 
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)

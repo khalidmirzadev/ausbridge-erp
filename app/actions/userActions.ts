@@ -2,6 +2,7 @@
 
 import { createClient } from '@supabase/supabase-js'
 import { serializeRoleString, parseRoleString, UserProfileDetails } from '@/lib/utils/permissions'
+import { cookies } from 'next/headers'
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
@@ -17,6 +18,44 @@ const getAdminClient = () => {
   })
 }
 
+/**
+ * Validates the caller's session token and verifies they have Admin or Owner privileges.
+ */
+async function assertAdmin() {
+  const cookieStore = await cookies()
+  const token = cookieStore.get('ausbridge-token')?.value
+  if (!token) {
+    throw new Error('Unauthorized: No session token found')
+  }
+
+  const adminClient = getAdminClient()
+  const { data: { user }, error: authError } = await adminClient.auth.getUser(token)
+  if (authError || !user) {
+    throw new Error('Unauthorized: Invalid session token')
+  }
+
+  const { data: profile, error: profileError } = await adminClient
+    .from('profiles')
+    .select('*')
+    .eq('id', user.id)
+    .single()
+
+  if (profileError || !profile) {
+    throw new Error('Unauthorized: Profile not found')
+  }
+
+  const parsed = parseRoleString(profile)
+  if (parsed.status === 'disabled') {
+    throw new Error('Unauthorized: Account is disabled')
+  }
+
+  if (parsed.roleName !== 'Admin' && parsed.roleName !== 'Owner') {
+    throw new Error('Unauthorized: Admin privilege required')
+  }
+
+  return { user, profile, parsed }
+}
+
 
 /**
  * Creates a new user in Supabase Auth and inserts their profile.
@@ -29,6 +68,7 @@ export async function createUserAction(
   permissions: string[]
 ) {
   try {
+    await assertAdmin()
     const adminClient = getAdminClient()
     let userId: string
 
@@ -77,6 +117,7 @@ export async function editUserAction(
   email: string
 ) {
   try {
+    await assertAdmin()
     const adminClient = getAdminClient()
     const roleString = serializeRoleString(roleName, permissions, status, email)
 
@@ -110,6 +151,7 @@ export async function editUserAction(
  */
 export async function toggleUserStatusAction(userId: string, email: string, currentProfile: any) {
   try {
+    await assertAdmin()
     const parsed = parseRoleString(currentProfile)
     const newStatus = parsed.status === 'active' ? 'disabled' : 'active'
     
@@ -118,6 +160,7 @@ export async function toggleUserStatusAction(userId: string, email: string, curr
     if (parsed.permissions.academic) permissionsList.push('academic')
     if (parsed.permissions.hr) permissionsList.push('hr')
     if (parsed.permissions.finance) permissionsList.push('finance')
+    if (parsed.permissions.expenses) permissionsList.push('expenses')
 
     const roleString = serializeRoleString(parsed.roleName, permissionsList, newStatus, email)
 
@@ -141,9 +184,8 @@ export async function toggleUserStatusAction(userId: string, email: string, curr
  */
 export async function resetPasswordAction(userId: string, newPassword: string) {
   try {
+    await assertAdmin()
     const adminClient = getAdminClient()
-
-
 
     const { error } = await adminClient.auth.admin.updateUserById(userId, {
       password: newPassword
@@ -163,6 +205,7 @@ export async function resetPasswordAction(userId: string, newPassword: string) {
  */
 export async function listUsersAction() {
   try {
+    await assertAdmin()
     const adminClient = getAdminClient()
     const { data, error } = await adminClient
       .from('profiles')
@@ -178,3 +221,4 @@ export async function listUsersAction() {
     return { success: false, error: err.message || 'Failed to retrieve users list' }
   }
 }
+

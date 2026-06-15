@@ -1,11 +1,11 @@
 'use client'
 
-import React from 'react'
+import React, { useEffect } from 'react'
 import { useAuth } from '@/app/providers/AuthProvider'
 import styles from './dashboard.module.css'
 import { useRouter, usePathname } from 'next/navigation'
 import Link from 'next/link'
-import { parseRoleString } from '@/lib/utils/permissions'
+import { parseRoleString, getFirstPermittedModule } from '@/lib/utils/permissions'
 
 export default function DashboardLayout({
   children,
@@ -15,6 +15,38 @@ export default function DashboardLayout({
   const { user, role, loading, logout } = useAuth()
   const router = useRouter()
   const pathname = usePathname()
+
+  const parsed = parseRoleString({ role })
+  const isOwner = parsed.roleName === 'Owner' || parsed.roleName === 'Admin'
+
+  // Centralized route guard to prevent unauthorized navigation
+  useEffect(() => {
+    if (loading || !user) return
+
+    let hasAccess = false
+    if (isOwner) {
+      hasAccess = true
+    } else if (pathname === '/dashboard/academic') {
+      hasAccess = parsed.permissions.academic
+    } else if (pathname === '/dashboard/hr') {
+      hasAccess = parsed.permissions.hr
+    } else if (pathname === '/dashboard/expenses') {
+      hasAccess = parsed.permissions.expenses
+    } else if (pathname === '/dashboard/finance' || pathname === '/dashboard/users') {
+      hasAccess = false // Admin-only
+    } else if (pathname === '/dashboard') {
+      hasAccess = false // Admin-only
+    } else {
+      hasAccess = true // Allow default / dashboard subpaths if any
+    }
+
+    if (!hasAccess) {
+      const dest = getFirstPermittedModule(parsed.roleName, parsed.permissions)
+      if (dest !== pathname) {
+        router.push(dest)
+      }
+    }
+  }, [user, role, loading, pathname, isOwner, parsed, router])
 
   if (loading) {
     return (
@@ -31,9 +63,6 @@ export default function DashboardLayout({
 
   const userEmail = user.email || 'Admin User'
   const userInitials = userEmail.substring(0, 2).toUpperCase()
-  
-  const parsed = parseRoleString({ role })
-  const isOwner = parsed.roleName === 'Owner' || parsed.roleName === 'Admin'
 
   return (
     <div className={styles.layout}>
@@ -66,28 +95,31 @@ export default function DashboardLayout({
         </div>
 
         <ul className={styles.sidebarMenu}>
-          <li>
-            <Link
-              href="/dashboard"
-              className={`${styles.menuItem} ${pathname === '/dashboard' ? styles.menuItemActive : ''}`}
-            >
-              <svg
-                className={styles.menuItemIcon}
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-                xmlns="http://www.w3.org/2000/svg"
+          {/* Overview Dashboard - Admin Only */}
+          {isOwner && (
+            <li>
+              <Link
+                href="/dashboard"
+                className={`${styles.menuItem} ${pathname === '/dashboard' ? styles.menuItemActive : ''}`}
               >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M4 6a2 2 0 012-2h2a2 2 0 012 2v4a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v4a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v4a2 2 0 01-2 2H6a2 2 0 01-2-2v-4zM14 16a2 2 0 012-2h2a2 2 0 012 2v4a2 2 0 01-2 2h-2a2 2 0 01-2-2v-4z"
-                />
-              </svg>
-              <span>Overview</span>
-            </Link>
-          </li>
+                <svg
+                  className={styles.menuItemIcon}
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                  xmlns="http://www.w3.org/2000/svg"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M4 6a2 2 0 012-2h2a2 2 0 012 2v4a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v4a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v4a2 2 0 01-2 2H6a2 2 0 01-2-2v-4zM14 16a2 2 0 012-2h2a2 2 0 012 2v4a2 2 0 01-2 2h-2a2 2 0 01-2-2v-4z"
+                  />
+                </svg>
+                <span>Overview</span>
+              </Link>
+            </li>
+          )}
 
           {/* Academics Module */}
           {(isOwner || parsed.permissions.academic) && (
@@ -121,8 +153,8 @@ export default function DashboardLayout({
             </li>
           )}
 
-          {/* Finances Module */}
-          {(isOwner || parsed.permissions.finance) && (
+          {/* Finances Module - Admin Only */}
+          {isOwner && (
             <li>
               <Link
                 href="/dashboard/finance"
@@ -148,7 +180,7 @@ export default function DashboardLayout({
           )}
 
           {/* Expenses Module */}
-          {(isOwner || parsed.permissions.finance) && (
+          {(isOwner || parsed.permissions.expenses) && (
             <li>
               <Link
                 href="/dashboard/expenses"

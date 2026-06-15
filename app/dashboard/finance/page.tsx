@@ -24,7 +24,7 @@ interface AllTimeStats {
 export default function FinancePage() {
   const { role: currentUserRole, loading: authLoading } = useAuth()
   const loggedInParsed = parseRoleString({ role: currentUserRole })
-  const hasAccess = loggedInParsed.roleName === 'Owner' || loggedInParsed.roleName === 'Admin' || loggedInParsed.permissions.finance
+  const hasAccess = loggedInParsed.roleName === 'Owner' || loggedInParsed.roleName === 'Admin'
 
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)

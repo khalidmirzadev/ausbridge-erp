@@ -2,6 +2,7 @@ export interface UserPermissions {
   academic: boolean
   hr: boolean
   finance: boolean
+  expenses: boolean
 }
 
 export interface UserProfileDetails {
@@ -23,7 +24,7 @@ export function parseRoleString(profile: any): UserProfileDetails {
     id: profile?.id || '',
     fullName: profile?.full_name || '',
     roleName: 'Staff',
-    permissions: { academic: false, hr: false, finance: false },
+    permissions: { academic: false, hr: false, finance: false, expenses: false },
     status: 'active',
     email: '',
     created_at: profile?.created_at || ''
@@ -36,7 +37,7 @@ export function parseRoleString(profile: any): UserProfileDetails {
     return {
       ...defaultData,
       roleName: roleString,
-      permissions: { academic: true, hr: true, finance: true }
+      permissions: { academic: true, hr: true, finance: true, expenses: true }
     }
   }
 
@@ -50,15 +51,18 @@ export function parseRoleString(profile: any): UserProfileDetails {
 
   // Admin/Owner always has full permissions
   const isAllPerms = roleName.toLowerCase() === 'admin' || roleName.toLowerCase() === 'owner'
+  const isHR = roleName.toLowerCase() === 'hr'
+  const isManager = roleName.toLowerCase() === 'manager'
 
   return {
     id: profile.id,
     fullName: profile.full_name || '',
     roleName,
     permissions: {
-      academic: isAllPerms || perms.includes('academic'),
-      hr: isAllPerms || perms.includes('hr') || perms.includes('hr & payroll') || perms.includes('hr & payroll module'),
-      finance: isAllPerms || perms.includes('finance')
+      academic: isAllPerms || isHR || perms.includes('academic'),
+      hr: isAllPerms || isHR || perms.includes('hr') || perms.includes('hr & payroll') || perms.includes('hr & payroll module'),
+      finance: isAllPerms || perms.includes('finance'),
+      expenses: isAllPerms || isManager || perms.includes('expenses')
     },
     status,
     email,
@@ -73,3 +77,16 @@ export function serializeRoleString(roleName: string, permissions: string[], sta
   const joinedPerms = permissions.join(',')
   return `${roleName}:${joinedPerms}:${status}:${email}`
 }
+
+/**
+ * Resolves the path to the user's first permitted module.
+ */
+export function getFirstPermittedModule(roleName: string, permissions: UserPermissions): string {
+  const role = roleName.toLowerCase()
+  if (role === 'admin' || role === 'owner') return '/dashboard'
+  if (role === 'hr' || permissions.academic) return '/dashboard/academic'
+  if (permissions.hr) return '/dashboard/hr'
+  if (role === 'manager' || permissions.expenses) return '/dashboard/expenses'
+  return '/login' // Fallback
+}
+

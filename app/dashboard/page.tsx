@@ -7,6 +7,7 @@ import { HRService } from '@/lib/services/hr.service'
 import { FinanceDashboardService, MonthlyBreakdownSummary } from '@/lib/services/finance-dashboard.service'
 import styles from './dashboard.module.css'
 import { formatCurrency } from '@/lib/utils/currency'
+import { parseRoleString } from '@/lib/utils/permissions'
 
 interface OwnerStats {
   totalFeesCollected: number
@@ -24,8 +25,11 @@ const MONTH_NAMES = [
 ]
 
 export default function DashboardPage() {
-  const { user } = useAuth()
+  const { user, role, loading: authLoading } = useAuth()
   const userEmail = user?.email || 'Administrator'
+
+  const loggedInParsed = parseRoleString({ role })
+  const hasAccess = loggedInParsed.roleName === 'Owner' || loggedInParsed.roleName === 'Admin'
 
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -105,14 +109,51 @@ export default function DashboardPage() {
   }
 
   useEffect(() => {
-    loadDashboardData()
-  }, [])
+    if (hasAccess) {
+      loadDashboardData()
+    }
+  }, [hasAccess])
 
 
 
   const getPercentageOfIncome = (val: number, income: number) => {
     if (income <= 0) return 0
     return Math.min(100, Math.round((val / income) * 100))
+  }
+
+  if (authLoading) {
+    return (
+      <div className={styles.loaderWrapper}>
+        <div className={styles.spinner} />
+        <span className={styles.loaderText}>Checking authorization...</span>
+      </div>
+    )
+  }
+
+  if (!hasAccess) {
+    return (
+      <div className={styles.container} style={{ alignItems: 'center', justifyContent: 'center', minHeight: '350px', padding: '2rem' }}>
+        <div className={styles.errorBanner} style={{ maxWidth: '450px', width: '100%', marginBottom: 0 }}>
+          <svg
+            className={styles.errorIcon}
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
+            />
+          </svg>
+          <div className={styles.errorText}>
+            <strong>Access Denied:</strong> You do not have permission to access the Overview dashboard. Please contact the system owner if you believe this is in error.
+          </div>
+        </div>
+      </div>
+    )
   }
 
   if (loading) {

@@ -31,11 +31,12 @@ export default function UsersPage() {
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [roleName, setRoleName] = useState('Staff')
+  const [roleName, setRoleName] = useState('Admin')
   const [permissions, setPermissions] = useState({
-    academic: false,
-    hr: false,
-    finance: false
+    academic: true,
+    hr: true,
+    finance: true,
+    expenses: true
   })
   const [actionPending, setActionPending] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
@@ -116,8 +117,8 @@ export default function UsersPage() {
     setFullName('')
     setEmail('')
     setPassword('')
-    setRoleName('Staff')
-    setPermissions({ academic: false, hr: false, finance: false })
+    setRoleName('Admin')
+    setPermissions({ academic: true, hr: true, finance: true, expenses: true })
     setFormError(null)
     setShowCreateModal(true)
   }
@@ -141,9 +142,13 @@ export default function UsersPage() {
     }
 
     const permsArray: string[] = []
-    if (roleName === 'Owner' || permissions.academic) permsArray.push('academic')
-    if (roleName === 'Owner' || permissions.hr) permsArray.push('hr')
-    if (roleName === 'Owner' || permissions.finance) permsArray.push('finance')
+    if (roleName === 'Admin' || roleName === 'Owner') {
+      permsArray.push('academic', 'hr', 'finance', 'expenses')
+    } else if (roleName === 'HR') {
+      permsArray.push('academic', 'hr')
+    } else if (roleName === 'Manager') {
+      permsArray.push('expenses')
+    }
 
     try {
       const res = await createUserAction(
@@ -176,7 +181,8 @@ export default function UsersPage() {
     setPermissions({
       academic: user.permissions.academic,
       hr: user.permissions.hr,
-      finance: user.permissions.finance
+      finance: user.permissions.finance,
+      expenses: user.permissions.expenses
     })
     setFormError(null)
     setShowEditModal(true)
@@ -195,9 +201,13 @@ export default function UsersPage() {
     }
 
     const permsArray: string[] = []
-    if (roleName === 'Owner' || permissions.academic) permsArray.push('academic')
-    if (roleName === 'Owner' || permissions.hr) permsArray.push('hr')
-    if (roleName === 'Owner' || permissions.finance) permsArray.push('finance')
+    if (roleName === 'Admin' || roleName === 'Owner') {
+      permsArray.push('academic', 'hr', 'finance', 'expenses')
+    } else if (roleName === 'HR') {
+      permsArray.push('academic', 'hr')
+    } else if (roleName === 'Manager') {
+      permsArray.push('expenses')
+    }
 
     try {
       const res = await editUserAction(
@@ -385,7 +395,8 @@ export default function UsersPage() {
                           {item.permissions.academic && <span className={styles.permTag}>Academic</span>}
                           {item.permissions.hr && <span className={styles.permTag}>HR & Payroll</span>}
                           {item.permissions.finance && <span className={styles.permTag}>Finance</span>}
-                          {!item.permissions.academic && !item.permissions.hr && !item.permissions.finance && (
+                          {item.permissions.expenses && <span className={styles.permTag}>Expenses</span>}
+                          {!item.permissions.academic && !item.permissions.hr && !item.permissions.finance && !item.permissions.expenses && (
                             <span className={styles.permTag} style={{ color: '#64748b', borderStyle: 'dashed' }}>None</span>
                           )}
                         </div>
@@ -510,51 +521,70 @@ export default function UsersPage() {
                     className={styles.input}
                     value={roleName}
                     onChange={(e) => {
-                      setRoleName(e.target.value)
-                      if (e.target.value === 'Owner') {
-                        setPermissions({ academic: true, hr: true, finance: true })
+                      const selectedRole = e.target.value
+                      setRoleName(selectedRole)
+                      if (selectedRole === 'Admin' || selectedRole === 'Owner') {
+                        setPermissions({ academic: true, hr: true, finance: true, expenses: true })
+                      } else if (selectedRole === 'HR') {
+                        setPermissions({ academic: true, hr: true, finance: false, expenses: false })
+                      } else if (selectedRole === 'Manager') {
+                        setPermissions({ academic: false, hr: false, finance: false, expenses: true })
                       }
                     }}
                   >
-                    <option value="Staff">Staff</option>
-                    <option value="Owner">Owner</option>
+                    <option value="Admin">Admin</option>
+                    <option value="HR">HR</option>
+                    <option value="Manager">Manager</option>
+                    {roleName === 'Owner' && <option value="Owner">Owner</option>}
+                    {roleName === 'Staff' && <option value="Staff">Staff</option>}
                   </select>
                 </div>
 
-                {roleName === 'Staff' && (
-                  <div className={styles.formGroup}>
-                    <label className={styles.formLabel}>Allocate Module Access</label>
-                    <div className={styles.checkboxContainer}>
-                      <label className={styles.checkboxLabel}>
-                        <input
-                          type="checkbox"
-                          className={styles.checkbox}
-                          checked={permissions.academic}
-                          onChange={(e) => setPermissions({ ...permissions, academic: e.target.checked })}
-                        />
-                        <span>Academic Module</span>
-                      </label>
-                      <label className={styles.checkboxLabel}>
-                        <input
-                          type="checkbox"
-                          className={styles.checkbox}
-                          checked={permissions.hr}
-                          onChange={(e) => setPermissions({ ...permissions, hr: e.target.checked })}
-                        />
-                        <span>HR & Payroll Module</span>
-                      </label>
-                      <label className={styles.checkboxLabel}>
-                        <input
-                          type="checkbox"
-                          className={styles.checkbox}
-                          checked={permissions.finance}
-                          onChange={(e) => setPermissions({ ...permissions, finance: e.target.checked })}
-                        />
-                        <span>Finance & Expenses Module</span>
-                      </label>
-                    </div>
+                <div className={styles.formGroup}>
+                  <label className={styles.formLabel}>Allocated Module Access</label>
+                  <div className={styles.checkboxContainer} style={{ opacity: 0.85 }}>
+                    <label className={styles.checkboxLabel} style={{ cursor: 'default' }}>
+                      <input
+                        type="checkbox"
+                        className={styles.checkbox}
+                        checked={roleName === 'Admin' || roleName === 'Owner' || roleName === 'HR'}
+                        readOnly
+                        disabled
+                      />
+                      <span>Academic Module</span>
+                    </label>
+                    <label className={styles.checkboxLabel} style={{ cursor: 'default' }}>
+                      <input
+                        type="checkbox"
+                        className={styles.checkbox}
+                        checked={roleName === 'Admin' || roleName === 'Owner' || roleName === 'HR'}
+                        readOnly
+                        disabled
+                      />
+                      <span>HR & Payroll Module</span>
+                    </label>
+                    <label className={styles.checkboxLabel} style={{ cursor: 'default' }}>
+                      <input
+                        type="checkbox"
+                        className={styles.checkbox}
+                        checked={roleName === 'Admin' || roleName === 'Owner'}
+                        readOnly
+                        disabled
+                      />
+                      <span>Finance Module</span>
+                    </label>
+                    <label className={styles.checkboxLabel} style={{ cursor: 'default' }}>
+                      <input
+                        type="checkbox"
+                        className={styles.checkbox}
+                        checked={roleName === 'Admin' || roleName === 'Owner' || roleName === 'Manager'}
+                        readOnly
+                        disabled
+                      />
+                      <span>Expenses Module</span>
+                    </label>
                   </div>
-                )}
+                </div>
               </div>
               <div className={styles.modalFooter}>
                 <button type="button" className={styles.btnSecondary} onClick={() => setShowCreateModal(false)}>
@@ -623,54 +653,73 @@ export default function UsersPage() {
                     disabled={selectedUser.id === currentUser?.id}
                     style={selectedUser.id === currentUser?.id ? { opacity: 0.6, cursor: 'not-allowed' } : {}}
                     onChange={(e) => {
-                      setRoleName(e.target.value)
-                      if (e.target.value === 'Owner') {
-                        setPermissions({ academic: true, hr: true, finance: true })
+                      const selectedRole = e.target.value
+                      setRoleName(selectedRole)
+                      if (selectedRole === 'Admin' || selectedRole === 'Owner') {
+                        setPermissions({ academic: true, hr: true, finance: true, expenses: true })
+                      } else if (selectedRole === 'HR') {
+                        setPermissions({ academic: true, hr: true, finance: false, expenses: false })
+                      } else if (selectedRole === 'Manager') {
+                        setPermissions({ academic: false, hr: false, finance: false, expenses: true })
                       }
                     }}
                   >
-                    <option value="Staff">Staff</option>
-                    <option value="Owner">Owner</option>
+                    <option value="Admin">Admin</option>
+                    <option value="HR">HR</option>
+                    <option value="Manager">Manager</option>
+                    {roleName === 'Owner' && <option value="Owner">Owner</option>}
+                    {roleName === 'Staff' && <option value="Staff">Staff</option>}
                   </select>
                   {selectedUser.id === currentUser?.id && (
                     <span style={{ fontSize: '0.75rem', color: '#64748b' }}>You cannot change your own admin/owner role status.</span>
                   )}
                 </div>
 
-                {roleName === 'Staff' && (
-                  <div className={styles.formGroup}>
-                    <label className={styles.formLabel}>Allocate Module Access</label>
-                    <div className={styles.checkboxContainer}>
-                      <label className={styles.checkboxLabel}>
-                        <input
-                          type="checkbox"
-                          className={styles.checkbox}
-                          checked={permissions.academic}
-                          onChange={(e) => setPermissions({ ...permissions, academic: e.target.checked })}
-                        />
-                        <span>Academic Module</span>
-                      </label>
-                      <label className={styles.checkboxLabel}>
-                        <input
-                          type="checkbox"
-                          className={styles.checkbox}
-                          checked={permissions.hr}
-                          onChange={(e) => setPermissions({ ...permissions, hr: e.target.checked })}
-                        />
-                        <span>HR & Payroll Module</span>
-                      </label>
-                      <label className={styles.checkboxLabel}>
-                        <input
-                          type="checkbox"
-                          className={styles.checkbox}
-                          checked={permissions.finance}
-                          onChange={(e) => setPermissions({ ...permissions, finance: e.target.checked })}
-                        />
-                        <span>Finance & Expenses Module</span>
-                      </label>
-                    </div>
+                <div className={styles.formGroup}>
+                  <label className={styles.formLabel}>Allocated Module Access</label>
+                  <div className={styles.checkboxContainer} style={{ opacity: 0.85 }}>
+                    <label className={styles.checkboxLabel} style={{ cursor: 'default' }}>
+                      <input
+                        type="checkbox"
+                        className={styles.checkbox}
+                        checked={roleName === 'Admin' || roleName === 'Owner' || roleName === 'HR'}
+                        readOnly
+                        disabled
+                      />
+                      <span>Academic Module</span>
+                    </label>
+                    <label className={styles.checkboxLabel} style={{ cursor: 'default' }}>
+                      <input
+                        type="checkbox"
+                        className={styles.checkbox}
+                        checked={roleName === 'Admin' || roleName === 'Owner' || roleName === 'HR'}
+                        readOnly
+                        disabled
+                      />
+                      <span>HR & Payroll Module</span>
+                    </label>
+                    <label className={styles.checkboxLabel} style={{ cursor: 'default' }}>
+                      <input
+                        type="checkbox"
+                        className={styles.checkbox}
+                        checked={roleName === 'Admin' || roleName === 'Owner'}
+                        readOnly
+                        disabled
+                      />
+                      <span>Finance Module</span>
+                    </label>
+                    <label className={styles.checkboxLabel} style={{ cursor: 'default' }}>
+                      <input
+                        type="checkbox"
+                        className={styles.checkbox}
+                        checked={roleName === 'Admin' || roleName === 'Owner' || roleName === 'Manager'}
+                        readOnly
+                        disabled
+                      />
+                      <span>Expenses Module</span>
+                    </label>
                   </div>
-                )}
+                </div>
               </div>
               <div className={styles.modalFooter}>
                 <button type="button" className={styles.btnSecondary} onClick={() => setShowEditModal(false)}>

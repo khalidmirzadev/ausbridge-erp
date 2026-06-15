@@ -4,6 +4,8 @@ import React, { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabaseClient'
 import styles from './login.module.css'
+import { HRService } from '@/lib/services/hr.service'
+import { parseRoleString, getFirstPermittedModule } from '@/lib/utils/permissions'
 
 export default function LoginPage() {
   const [email, setEmail] = useState('')
@@ -18,7 +20,7 @@ export default function LoginPage() {
     setLoading(true)
 
     try {
-      const { error: signInError } = await supabase.auth.signInWithPassword({
+      const { data, error: signInError } = await supabase.auth.signInWithPassword({
         email,
         password,
       })
@@ -29,11 +31,29 @@ export default function LoginPage() {
         return
       }
 
-      // Successful sign in will trigger the onAuthStateChange in AuthProvider,
-      // which sets the session cookie and updates state.
-      // Redirect to /dashboard.
-      router.push('/dashboard')
-      router.refresh()
+      if (data?.user) {
+        try {
+          const profile = await HRService.getProfile(data.user.id)
+          const parsed = parseRoleString(profile)
+          if (parsed.status === 'disabled') {
+            await supabase.auth.signOut()
+            setError('Your account has been disabled. Please contact the administrator.')
+            setLoading(false)
+            return
+          }
+          const destination = getFirstPermittedModule(parsed.roleName, parsed.permissions)
+          router.push(destination)
+          router.refresh()
+        } catch (profileErr: any) {
+          console.error('Error fetching profile on login:', profileErr)
+          // Default fallback
+          router.push('/dashboard')
+          router.refresh()
+        }
+      } else {
+        router.push('/dashboard')
+        router.refresh()
+      }
     } catch (err: any) {
       setError(err?.message || 'An unexpected error occurred.')
       setLoading(false)
